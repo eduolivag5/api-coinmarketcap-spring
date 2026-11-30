@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.Map;
 
 @RestController
@@ -50,6 +51,42 @@ public class CryptoController {
     @GetMapping("/crypto/quotes/id")
     public ResponseEntity<?> getQuotesById(@RequestParam String id) {
         ResponseEntity<Object> response = cryptoService.callCmc("/v2/cryptocurrency/quotes/latest", Map.of("id", id));
+        return ResponseEntity.status(response.getStatusCode()).body(response.getBody());
+    }
+
+    @Tag(name = "Criptomonedas")
+    @Operation(summary = "Cotizaciones históricas",
+            description = "Precios de una o varias criptomonedas en un rango de fechas. " +
+                    "Indica 'id' o 'symbol'. Fechas en ISO 8601 (2025-01-01 o 2025-01-01T00:00:00Z) o Unix timestamp. " +
+                    "interval: 5m, 15m, 1h, 4h, hourly, daily, weekly, monthly, 1d, 7d, 30d... " +
+                    "El rango disponible depende del plan de CoinMarketCap.")
+    @GetMapping("/crypto/quotes/historical")
+    public ResponseEntity<?> getHistoricalQuotes(
+            @RequestParam(required = false) String id,
+            @RequestParam(required = false) String symbol,
+            @RequestParam(name = "time_start", required = false) String timeStart,
+            @RequestParam(name = "time_end", required = false) String timeEnd,
+            @RequestParam(required = false) String count,
+            @RequestParam(defaultValue = "daily") String interval,
+            @RequestParam(defaultValue = "USD") String convert) {
+        if ((id == null || id.isBlank()) && (symbol == null || symbol.isBlank())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Debes indicar 'id' o 'symbol'"));
+        }
+        if (timeStart == null && timeEnd == null && count == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Indica 'time_start'/'time_end' o 'count'"));
+        }
+
+        // HashMap porque Map.of no admite valores null (los opcionales se omiten en callCmc)
+        Map<String, String> params = new HashMap<>();
+        params.put("id", id);
+        params.put("symbol", id == null || id.isBlank() ? symbol : null);
+        params.put("time_start", timeStart);
+        params.put("time_end", timeEnd);
+        params.put("count", count);
+        params.put("interval", interval);
+        params.put("convert", convert);
+
+        ResponseEntity<Object> response = cryptoService.callCmc("/v3/cryptocurrency/quotes/historical", params);
         return ResponseEntity.status(response.getStatusCode()).body(response.getBody());
     }
 
